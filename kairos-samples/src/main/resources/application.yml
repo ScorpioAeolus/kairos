@@ -1,0 +1,18 @@
+server:
+  port: ${SAMPLE_PORT:8081}
+  shutdown: graceful
+spring:
+  application:
+    name: kairos-order-sample
+kairos:
+  client:
+    enabled: true
+    center-url: ${KAIROS_CENTER_URL:http://localhost:8090}
+    namespace: ${KAIROS_NAMESPACE:demo}
+    application: ${KAIROS_APPLICATION:order-service}
+    token: ${KAIROS_TOKEN}
+    executor-token: ${KAIROS_EXECUTOR_TOKEN:}
+    executor-enabled: true
+    advertised-address: ${KAIROS_EXECUTOR_ADDRESS:http://localhost:8081}
+    outbox-directory: ${KAIROS_OUTBOX_DIRECTORY:.kairos/order-results}
+    concurrency: 16

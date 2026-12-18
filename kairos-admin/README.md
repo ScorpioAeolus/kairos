@@ -1,0 +1,29 @@
+# Administrative API
+
+For a new center use [schema.sql](../scripts/mysql/schema.sql), which includes the admin tables. Only use admin-schema.sql for a separate admin installation. The module never applies DDL. Set `kairos.admin.master-key` to a base64 encoded random 32-byte AES key. Missing/invalid keys fail startup. `kairos.admin.cookie-secure` defaults to true and `kairos.admin.session-hours` to 8. Serve over HTTPS; local HTTP testing must explicitly disable Secure.
+
+Run `io.github.scorpioaeolus.kairos.admin.AdminBootstrap <username>` explicitly on the runtime classpath, using environment `KAIROS_BOOTSTRAP_PASSWORD`, `KAIROS_MASTER_KEY`, `KAIROS_DB_URL`, `KAIROS_DB_USERNAME`, `KAIROS_DB_PASSWORD`. It only succeeds with an empty user table, requires a 12 to 72 UTF-8 byte password, and does not create tables or start a server. There is no default administrator/password or seeded role. Create roles explicitly through the role API (e.g. operator permissions task:read, task:submit, task:cancel, task:resolve, executor:read), then assign roles and group IDs to users. The task:resolve permission is human-only.
+
+All paths start `/admin/api`. Login `POST /auth/login {username,password}` sets KAIROS_SESSION HttpOnly SameSite=Strict cookie and returns `{user:{id,username,admin,permissions,groupIds},csrfToken,operationsEnabled}`. `GET /auth/me` returns that same JSON. All subsequent mutations require `X-CSRF-Token`; `POST /auth/logout` revokes the session. Principal is stored in request attribute `kairos.admin`. Each request reloads enabled state and role/group grants from the database. User mutations and role permission changes revoke affected sessions. Login is limited to 20 attempts per remote address per minute; reverse proxy deployments must preserve the actual remote address through trusted proxy configuration.
+
+GET list responses are arrays. `GET/POST/PUT /groups` uses `{id,namespace,application,title,accepting,dispatching,maxInFlight,weight,maxPerExecutor,hosts:[]}`; id is deterministic from namespace/application. POST/PUT return `{id}`. Hosts are exact host strings used by center registration enforcement. Unknown groups deny admission and dispatch.
+
+`GET/POST/PUT /users`: `{id,username,password,enabled,admin,roleIds:[],groupIds:[]}`; omit id on creation and password on unchanged updates. GET omits password. `GET/POST/PUT /roles`: `{id,name,permissions:[]}`. User/role/group mutations require administrator privilege. Permissions use user:manage, role:manage, group:manage, credential:manage. Group reads also allow task:read or executor:read with group grants; administrator bypasses permission checks. Task authorization requires both a task permission and matching group grant for non-administrators.
+
+`GET /credentials` returns `{id,groupId,name,permissions:[],enabled,createdAt,expiresAt,previousValidUntil}` (zero means unset). `POST /credentials {groupId,name,permissions:[],expiresAt?}` (expiry epoch milliseconds, optional, at most 366 days) returns `{id,token,executionSecret}` once. Allowed permissions: task:submit, task:read, task:cancel, executor:register, executor:report, audit:report. Only one active credential per group is permitted. `POST /credentials/{id}/rotate {overlapSeconds:300}` replaces both secrets and returns new one-time values plus previousValidUntil. The prior token and dispatch secret remain accepted for the bounded overlap (0 to 3600 seconds). Center verification uses executionSecrets, while new dispatch uses executionSecret; coordinate executor rollout. `POST /credentials/{id}/revoke` disables it. Expired and revoked credentials deny new authentication and dispatch. Group admission pause does not reject completion/heartbeat authentication. Incoming tokens are SHA-256 hashes; dispatch secrets use AES-256-GCM with fresh IV. Encryption master key backups are required to retain dispatch access. Credentials never authorize administrator APIs or manual resolution.
+
+`GET /audits?after=0&afterId=&limit=100` returns database maps with ID, ACTOR, ACTION, TARGET, CREATED_AT and DETAIL (JDBC key casing may vary). For stable pagination pass the last CREATED_AT as after and ID as afterId; max page 200. Mutations write their audit record in the same database transaction. Audit listing is administrator-only; credential listing needs credential:manage and group scope, and writes are administrator-only.
+
+`AdminService` exposes authenticateApplication, executionSecret, executionSecrets, groupPolicy, canAccess, require, groups, groupById and audit. Call audit with the same DataSource in an enclosing Spring transaction for atomic task mutation evidence. AdminService.groupById returns ApplicationAccess containing namespace, application and allowed executor hosts. No plaintext secrets appear in list endpoints, audit or logs.
+
+## Optional operations endpoints
+
+Enable [operations](../docs/operations-and-drills.md) before using these session endpoints under `/admin/api`.
+
+| Method and path | Authorization | Behavior |
+| --- | --- | --- |
+| `GET /operations?groupId=…&state=OPEN&offset=0` | Group access and `task:read` | Returns up to 20 tickets, open and resolved counts, feed timestamps and center time. Use `RESOLVED` for closed tickets. |
+| `POST /operations/take` | Same access plus `task:resolve` and CSRF | Send `groupId`, `outboxId` and `revision`. A changed or assigned ticket returns HTTP 409. Assignment and audit commit together. |
+| `GET /operations/cluster` | Administrator | Lists recent center heartbeats and shard leases when sharding is enabled. |
+
+Applications use `POST /internal/reconciliation` with a scoped bearer credential carrying `audit:report`. The server checks both namespace and application and accepts at most 50 observations per request. Static legacy credentials cannot publish reports.

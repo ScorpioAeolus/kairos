@@ -1,0 +1,29 @@
+.ops-tools{align-items:center;justify-content:space-between}
+.ops-tabs,.ops-pager,.ops-feed{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.ops-tabs{gap:4px}
+.ops-tabs [aria-pressed=false]{color:var(--muted);background:var(--surface);border-color:transparent}
+.ops-tabs [aria-pressed=false]:hover{background:var(--canvas)}
+.ops-feed{padding:10px 20px;background:var(--surface);border:1px solid var(--line);border-bottom:0;color:var(--muted);font-size:14px}
+.ops-pager{justify-content:flex-end;margin-top:16px;color:var(--muted)}
+.ops-pager span{margin-right:auto}
+.issues .table-wrap,.issues .empty{border-radius:0 0 var(--radius) var(--radius)}
+.issues small,.trace small{display:block;color:var(--muted);margin-top:3px;font-size:12px}
+.issues a{text-decoration:underline}
+.trace li,#slot-info{overflow-wrap:anywhere}
+.trace time{font-variant-numeric:tabular-nums}
+.slots{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:6px}
+button.slot{background:var(--accent-soft);color:#076454;border-color:var(--line);padding:10px 0;font-variant-numeric:tabular-nums}
+button.slot[data-live=false]{color:var(--warning);background:#fff2dc;border-color:var(--warning);border-style:dashed}
+button.slot:hover,button.slot[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:1px}
+@media(max-width:1000px){
+  .slots{grid-template-columns:repeat(8,minmax(0,1fr))}
+  .ops-feed{padding:14px;gap:6px}
+  .toolbar.ops-tools label,.toolbar.ops-tools select{width:100%;max-width:100%;flex-basis:100%}
+  .issues table,.issues tbody,.issues td{display:block;white-space:normal}
+  .issues thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .issues tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:16px;border-bottom:1px solid var(--line)}
+  .issues td{border:0;padding:0;overflow-wrap:anywhere}
+  .issues td:nth-child(even){text-align:right}
+  .issues td:nth-child(2)::before{content:"任务 ID";display:block;color:var(--muted);font-size:12px}
+  .issues td:nth-child(3)::before{content:"首次发现 ";color:var(--muted);font-size:12px}
+}
