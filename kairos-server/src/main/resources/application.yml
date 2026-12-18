@@ -1,0 +1,64 @@
+server:
+  port: ${KAIROS_PORT:8090}
+  shutdown: graceful
+spring:
+  application:
+    name: kairos-server
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  sql:
+    init:
+      mode: never
+  datasource:
+    url: ${KAIROS_DB_URL}
+    username: ${KAIROS_DB_USERNAME}
+    password: ${KAIROS_DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 20
+      connection-timeout: 5000
+      connection-init-sql: SET time_zone = '+00:00'
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,kairosScheduler
+kairos:
+  server:
+    scan-millis: 1000
+    tick-millis: 50
+    wheel-capacity: 20000
+    dispatch-concurrency: 16
+    dispatch-queue-capacity: 1000
+    execution-lease-millis: 30000
+    executor-timeout-millis: 15000
+    preload-window-millis: 5000
+    legacy-credentials-enabled: false
+    applications: []
+  admin:
+    master-key: ${KAIROS_MASTER_KEY}
+    cookie-secure: ${KAIROS_COOKIE_SECURE:true}
+    session-hours: 8
+  maintenance:
+    enabled: false
+    archive-after-days: 7
+    purge-after-days: 90
+    batch-size: 100
+    budget-millis: 2000
+    interval-millis: 60000
+  recovery:
+    lease-batch: 100
+    expiry-batch: 100
+    expiry-budget-millis: 100
+    overdue-batch: 1000
+    future-batch: 1000
+    stale-millis: 30000
+    startup-grace-millis: 30000
